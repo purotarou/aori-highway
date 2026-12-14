@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+  /><title>アオリハイウェイ</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    :root {
+      --ink: #0c1936;
+      --gold: #ffdc23;
+      --u: min(1vw, 1.72vh);
+      color: white;
+      font:
+        900 calc(var(--u) * 1.5) 'Hiragino Kaku Gothic ProN',
+        'Yu Gothic',
+        sans-serif;
+    }
+    body {
+      margin: 0;
+      background: #39bfff;
+      overflow: hidden;
+    }
+    canvas,
+    #world,
+    #home,
+    #hud,
+    #modal {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #sky {
+      image-rendering: pixelated;
+    }
+    #fx,
+    #marker {
+      pointer-events: none;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      color: inherit;
+      background: var(--ink);
+      border: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s;
+    }
+    button:hover {
+      transform: translateY(-3px);
+      filter: brightness(1.15);
+    }
+    button:active {
+      transform: translateY(3px);
+    }
+    button:focus-visible {
+      outline: 3px solid #fff;
+    }
+    svg {
+      fill: currentColor;
+      width: 1.4em;
+      height: 1.4em;
+    }
+    #menu {
+      position: absolute;
+      top: 49%;
+      left: 5.3vw;
+      width: calc(39 * var(--u));
+      transform: translateY(-50%);
+      display: grid;
+      justify-items: center;
+      gap: calc(var(--u) * 1.55);
+    }
+    #logo {
+      width: 110%;
+      height: auto;
+      margin-bottom: 0.4em;
+      overflow: visible;
+    }
+    #level,
+    .primary {
+      display: flex;
+      width: 85%;
+      align-items: center;
+      border: 0.2em solid var(--ink);
+      box-shadow:
+        0 0.24em 0 #07132d,
+        0 0.38em #0c152f55;
+      border-radius: 0.48em;
+    }
+    #level {
+      background: linear-gradient(110deg, #192950, #111f40);
+      padding: 0.38em 0;
+      box-shadow:
+        inset 0 0.09em #465478,
+        0 0.2em #050e25;
+    }
+    #level button {
+      width: 14%;
+      height: 3em;
+      background: transparent;
+    }
+    #level button:hover {
+      color: var(--gold);
+    }
+    #info {
+      font-size: 1.14em;
+      flex: 1;
+      line-height: 1.18;
+      padding: 0 0.55em;
+    }
+    #stageNo {
+      font:
+        italic 1000 0.57em Arial,
+        sans-serif;
+      letter-spacing: 0.095em;
+      color: #62edff;
+      margin-bottom: 0.38em;
+    }
+    #weather {
+      width: 2.25em;
+      height: 2.25em;
+    }
+    #dots {
+      display: flex;
+      gap: 0.19em;
+      transform: skew(-14deg);
+    }
+    #dots i {
+      width: 0.32em;
+      height: 0.95em;
+      background: #445479;
+    }
+    #dots i.on {
+      background: var(--gold);
+    }
+    .primary {
+      background: linear-gradient(#ffed4f, #ffd119);
+      color: var(--ink);
+      font-size: 1.42em;
+      height: 2.39em;
+      box-shadow:
+        inset 0 -0.16em #ffa117,
+        inset 0 0.095em #fff899,
+        0 0.16em var(--ink),
+        0 0.27em #0004;
+      letter-spacing: 0.06em;
+      font-style: italic;
+      gap: 0.48em;
+    }
+    .primary svg {
+      width: 1.18em;
+    }
+    #tools {
+      position: absolute;
+      right: 2.4vw;
+      top: 3.8vh;
+      display: flex;
+      gap: 0.64em;
+    }
+    .square,
+    #help {
+      border: 2px solid #ffffffcf;
+      border-radius: 0.43em;
+      box-shadow: 0 0.18em #06112c55;
+      background: #0c1936ed;
+      height: 2.52em;
+      width: 2.52em;
+    }
+    #help {
+      position: absolute;
+      bottom: 3.8vh;
+      left: 3vw;
+      width: auto;
+      gap: 0.62em;
+      padding: 0 1.12em;
+      font-size: 0.83em;
+    }
+    #marker {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      width: 2em;
+      height: 1.2em;
+      filter: drop-shadow(0 3px #0c1936);
+    }
+    #marker svg {
+      width: 100%;
+      height: 100%;
+    }
+    #modal {
+      background: #07132ea6;
+      display: grid;
+      place-items: center;
+    }
+    article {
+      background: #102045;
+      border: 0.19em solid white;
+      width: min(92vw, 25em);
+      padding: 1.35em;
+      border-radius: 0.7em;
+      text-align: center;
+      box-shadow: 0 0.45em #050f2a;
+    }
+    h2 {
+      margin: 0 0 0.65em;
+      font-size: 1.7em;
+      font-style: italic;
+      color: var(--gold);
+    }
+    article button {
+      margin: 1em auto 0;
+    }
+    article .primary {
+      font-size: 1.1em;
+    }
+    #more {
+      padding: 0.55em 1.4em;
+      border-radius: 0.38em;
+      background: #293e69;
+      font-size: 0.86em;
+    }
+    #desc {
+      font-size: 0.85em;
+      line-height: 1.7;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #506083;
+      padding: 0.44em 0.12em;
+    }
+    b {
+      color: var(--gold);
+    }
+    @media (max-aspect-ratio: 21/20) {
+      :root {
+        --u: min(2vw, 1.23vh);
+      }
+      #menu {
+        left: 50%;
+        top: 3%;
+        transform: translateX(-50%);
+        gap: 1em;
+      }
+      #logo {
+        width: 93%;
+      }
+      #tools {
+        flex-direction: column;
+        top: 2%;
+        right: 2%;
+      }
+      #help {
+        font-size: 1em;
+      }
+    }
+
+    #hud {
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0.12em #091632;
+    }
+    .panel {
+      position: absolute;
+      border-radius: 0.4em;
+      background: #091633ed;
+      padding: 0.55em 0.88em;
+      border: 2px solid #ffffffcb;
+      box-shadow: 0 0.18em #0003;
+    }
+    #score {
+      left: 2.4vw;
+      top: 3.8vh;
+      font: italic 900 1.68em Arial;
+    }
+    small {
+      display: block;
+      font: italic 900 0.48em Arial;
+      letter-spacing: 0.1em;
+      color: #7bedff;
+      margin-bottom: 0.25em;
+    }
+    #score b {
+      font-size: 0.7em;
+      padding-left: 0.6em;
+    }
+    #timer {
+      left: 50%;
+      transform: translateX(-50%);
+      width: 27vw;
+      top: 3.8vh;
+      font: bold italic 1.12em Arial;
+    }
+    #timer b {
+      float: right;
+    }
+    #track {
+      height: 0.32em;
+      background: #415170;
+      margin-top: 0.48em;
+    }
+    #track div {
+      height: 100%;
+      background: var(--gold);
+    }
+    #speed {
+      position: absolute;
+      right: 3vw;
+      bottom: 4vh;
+      font: italic 900 1em Arial;
+    }
+    #dial {
+      display: block;
+      width: 100%;
+      height: auto;
+      text-shadow: none;
+      filter: drop-shadow(0 0.2em 0.1em #0006);
+      font-style: normal;
+    }
+    #speed {
+      width: min(15vw, 26vh);
+      bottom: 2.6vh;
+      right: 2vw;
+    }
+    #speed span {
+      display: block;
+      background: var(--ink);
+      border-radius: 0.38em;
+      text-align: center;
+      padding: 0.27em 0.1em;
+      color: var(--gold);
+      font-size: 0.87em;
+      margin-top: 0.28em;
+    }
+    #weave,
+    #slow {
+      position: absolute;
+      left: 2.4vw;
+      top: calc(3.8vh + 5.1em);
+      font-style: italic;
+      transform: skew(-8deg);
+      padding: 0.34em 0.85em;
+      background: #ec4623;
+      border: 2px solid white;
+      border-radius: 0.32em;
+    }
+    #slow {
+      background: #1fe5fa;
+      color: var(--ink);
+      text-shadow: none;
+      top: calc(3.8vh + 7.95em);
+    }
+    #hud.slow {
+      box-shadow: inset 0 0 5em #3adfffaa;
+    }
+    #touch button[aria-disabled='true'] {
+      opacity: 0.5;
+    }
+    @media (max-aspect-ratio: 21/20) {
+      #speed {
+        width: min(26vw, 15vh);
+      }
+      #weave,
+      #slow {
+        font-size: 0.88em;
+        left: 1.4vw;
+      }
+    }
+    #message,
+    #pop {
+      position: absolute;
+      left: 50%;
+      top: 36%;
+      transform: translate(-50%, -50%);
+      font-size: 3em;
+      font-style: italic;
+      white-space: nowrap;
+      color: #ffdf21;
+      paint-order: stroke fill;
+      -webkit-text-stroke: 0.11em #081331;
+    }
+    #pop {
+      font-size: 1.55em;
+    }
+    #rear {
+      position: absolute;
+      left: 50%;
+      top: calc(4vh + 4.1em);
+      width: 17vw;
+      aspect-ratio: 3.7;
+      transform: translateX(-50%);
+      outline: 0.24em solid #0c1936;
+      box-shadow: 0 0 0 0.31em #fff;
+    }
+    #rear span {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      background: #de234a;
+      padding: 0.18em 0.45em;
+      font-size: 0.67em;
+    }
+    #touch {
+      display: none;
+      pointer-events: auto;
+      position: absolute;
+      bottom: 2%;
+      width: 100%;
+      padding: 0 3%;
+      gap: 1.2vw;
+    }
+    #touch button {
+      background: #0a1536c9;
+      width: 13vw;
+      height: min(15vh, 14vw);
+      border: 2px solid #fff9;
+      border-radius: 0.6em;
+      font-size: 1.4em;
+    }
+    #touch button:nth-child(3) {
+      margin-left: auto;
+      color: var(--gold);
+    }
+    #touch button.active {
+      background: #ed5523;
+    }
+    @media (pointer: coarse), (max-aspect-ratio: 21/20) {
+      #touch {
+        display: flex;
+      }
+      #speed {
+        bottom: calc(4% + min(15vh, 14vw));
+        font-size: 0.82em;
+      }
+    }
+    @media (max-aspect-ratio: 21/20) {
+      #hud {
+        font-size: 0.94em;
+      }
+      #score {
+        font-size: 1.15em;
+        top: 2%;
+        padding: 0.5em;
+      }
+      #timer {
+        width: 40%;
+        top: 2%;
+        font-size: 0.92em;
+      }
+      #rear {
+        width: 40vw;
+        top: 10%;
+      }
+      #pop {
+        top: 60%;
+      }
+      #message {
+        font-size: 2em;
+      }
+      #touch button {
+        width: 17vw;
+        font-size: 1.2em;
+      }
+      #hud ~ #tools {
+        font-size: 1.1em;
+      }
+      #desc {
+        font-size: 1em;
+      }
+    }
+
+    #score {
+      transform-origin: left top;
+    }
+    #score em {
+      position: absolute;
+      width: 0.32em;
+      height: 0.32em;
+      top: 50%;
+      left: 50%;
+    }
+    #chain {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 0.13em;
+      background: var(--gold);
+      border-radius: 0.12em;
+    }
+    #pop {
+      color: #ffeb5b;
+      top: 64%;
+    }
+    @media (max-aspect-ratio: 21/20) {
+      #pop {
+        top: 60%;
+      }
+      #score {
+        font-size: 0.98em;
+      }
+    }
+    #horn {
+      position: absolute;
+      left: 20%;
+      top: 52%;
+      color: #ffda18;
+      font-size: clamp(1.2rem, 3vw, 3rem);
+      font-style: italic;
+      transform: rotate(-9deg);
+      paint-order: stroke fill;
+      -webkit-text-stroke: 0.18em #081631;
+    }
+  </style>
+  <canvas id="sky"></canvas>
+  <div id="world"></div>
+  <canvas id="fx"></canvas>
+  <div id="marker">
+    <svg viewBox="0 0 36 22">
+      <path d="M2 2H34L18 19Z" stroke="#0c1936" stroke-width="3" fill="#ffda18" />
+    </svg>
+  </div>
+  <div id="home">
+    <div id="menu">
+      <svg id="logo" viewBox="0 0 540 300" aria-label="アオリハイウェイ">
+        <defs>
+          <g id="a">
+            <path d="M69 14H420V34H55V28H69Z M29 49H110V63H29Z M0 76H130V87H0Z" fill="#ff3924" />
+            <path
+              d="M109 6H225V59L197 83H167L195 51V35H109ZM144 43H177V76L149 113H106L144 72Z M232 22H296V6H328V22H347V51H328V113H276V87H295V61L256 109H218L268 51H232Z M357 6H391V70H357ZM420 6H455V75L415 113H363L420 61Z"
+            />
+          </g>
+          <path
+            id="b"
+            d="M42 130H75V182L50 232H10L42 176ZM86 130H118V176L147 232H109L86 185Z M137 164H162L199 128H241L201 172V232H166V192H137Z M247 142H280V127H316V142H350V196L316 232H267L318 184V169H278V189H247Z M361 153H438V179H415V206H444V232H354V206H384V179H361Z M447 164H469L503 128H544L508 172V232H474V192H447Z"
+          />
+          <g id="mark">
+            <use href="#a" />
+            <use href="#b" />
+          </g>
+        </defs>
+        <g transform="translate(43 21) skewX(-12) scale(.918 .955)" stroke-linejoin="miter">
+          <path d="M44 210H470L452 286H81Z" fill="#0c1734" />
+          <use href="#mark" y="12" stroke="#0a1732" stroke-width="20" />
+          <use href="#mark" stroke="#0a1732" stroke-width="19" />
+          <use href="#a" y="6" fill="#86b5dd" />
+          <use href="#b" y="7" fill="#ff5c13" />
+          <use href="#a" fill="#fff" />
+          <use href="#b" fill="#ffdf14" />
+          <text
+            x="271"
+            y="274"
+            text-anchor="middle"
+            fill="white"
+            font-family="Arial Black,Arial"
+            font-size="25"
+            font-weight="900"
+            letter-spacing="5"
+          >
+            AORI HIGHWAY
+          </text>
+          <path
+            fill="#ff3924"
+            d="M89 254H126V262H89ZM98 266H126V273H98Z M411 254H450V262H411ZM411 266H442V273H411Z"
+          />
+        </g>
+      </svg>
+      <div id="level">
+        <button id="prev" aria-label="前のステージ">
+          <svg viewBox="0 0 24 24"><path d="M16 3L6 12L16 21V16L12 12L16 8Z" /></svg>
+        </button>
+        <svg id="weather" viewBox="0 0 24 24"></svg>
+        <div id="info">
+          <div id="stageNo"></div>
+          <div id="name"></div>
+        </div>
+        <div id="dots"><i></i><i></i><i></i></div>
+        <button id="next" aria-label="次のステージ">
+          <svg viewBox="0 0 24 24"><path d="M8 3L18 12L8 21V16L12 12L8 8Z" /></svg>
+        </button>
+      </div>
+      <button class="primary" id="start">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M3 2H21V17H5V22H3ZM5 4V8H9V12H5V16H9V12H13V16H17V12H20V8H17V4H13V8H9V4ZM13 8H17V12H13Z"
+            fill-rule="evenodd"
+          /></svg
+        >スタート
+      </button>
+    </div>
+    <button id="help">
+      <svg viewBox="0 0 24 24">
+        <path
+          fill-rule="evenodd"
+          d="M5 5H19L21 7L23 18L21 20H18L15 16H9L6 20H3L1 18L3 7ZM6 8V10H4V12H6V14H8V12H10V10H8V8ZM14 11V13H16V11ZM17 8V10H19V8Z"
+        /></svg
+      >操作方法
+    </button>
+  </div>
+  <div id="hud" hidden>
+    <div class="panel" id="score">
+      <small>AORI SCORE</small><span></span><b></b>
+      <div id="chain"></div>
+    </div>
+    <div class="panel" id="timer">
+      <b></b><span></span>
+      <div id="track"><div></div></div>
+    </div>
+    <div id="rear"><span></span></div>
+    <div id="speed"><svg id="dial" aria-label="速度計"></svg><span></span></div>
+    <div id="weave" hidden></div>
+    <div id="slow" hidden>NEAR MISS</div>
+    <div id="touch">
+      <button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button
+      ><button data-k="Space">煽る</button><button data-k="ArrowDown">減速</button
+      ><button data-k="ArrowUp">加速</button>
+    </div>
+    <div id="message"></div>
+    <div id="pop"></div>
+    <div id="horn" hidden>プップー！</div>
+  </div>
+  <div id="tools">
+    <button class="square" id="records" aria-label="自己ベスト">
+      <svg viewBox="0 0 24 24">
+        <path
+          fill-rule="evenodd"
+          d="M5 2H19V4H23V10L19 14H16L14 16H13V19H18V22H6V19H11V16H10L8 14H5L1 10V4H5ZM3 6V9L6 12H7L5 6ZM21 6H19L17 12H18L21 9Z"
+        />
+      </svg>
+    </button>
+    <button class="square" id="sound" aria-label="サウンド">
+      <svg viewBox="0 0 24 24">
+        <path d="M2 9H6L12 4V20L6 15H2Z" />
+        <path
+          id="waves"
+          stroke="currentColor"
+          fill="none"
+          stroke-width="2"
+          d="M15 8Q19 12 15 16M18 4Q26 12 18 20"
+        />
+      </svg>
+    </button>
+    <button class="square" id="pause" aria-label="一時停止" hidden>Ⅱ</button>
+  </div>
+  <div id="modal" hidden>
+    <article>
+      <h2></h2>
+      <div id="desc"></div>
+      <button class="primary" id="ok"></button><button id="more"></button>
+    </article>
+  </div>
+  <script type="module" src="./main.js"></script>
+</html>

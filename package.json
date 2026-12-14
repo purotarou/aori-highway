@@ -1,0 +1,13 @@
+{
+  "name": "aori-highway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node highway/build.mjs",
+    "test": "node --test highway/race.test.mjs",
+    "test:browser": "node highway/shot.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "playwright": "1.61.1", "rolldown": "1.2.19" }
+}
