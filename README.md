@@ -1,5 +1,7 @@
 # アオリハイウェイ
 
+**[ブラウザで遊ぶ](https://purotarou.github.io/aori-highway/)**
+
 ![朝の住宅街](highway/title.png)
 
 [AoriHighway.html](highway/AoriHighway.html) をダウンロードして、WebGL 2 対応のブラウザで開く。音もグラフィックもローカルで生成し、サーバーやネット接続は不要。タイトルの矢印でコースを選べる。
