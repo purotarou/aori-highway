@@ -45,7 +45,11 @@ function beep(name) {
 }
 function clear() {
   keys.clear()
-  document.querySelectorAll('#touch button').forEach((e) => e.classList.remove('active'))
+  for (const [id, button] of touches) {
+    if (button.hasPointerCapture(id)) button.releasePointerCapture(id)
+    button.classList.remove('active')
+  }
+  touches.clear()
 }
 function screen(home) {
   $('#modal').hidden = true
@@ -197,7 +201,11 @@ $('#sound').onclick = () => {
   )
   $('#sound').setAttribute('aria-pressed', enabled)
 }
-const driveButtons = document.querySelectorAll('[data-k]')
+const driveButtons = document.querySelectorAll('#touch button')
+const touches = new Map()
+function held(code) {
+  return keys.has(code) || Array.from(touches.values()).some((button) => button.dataset.k === code)
+}
 function playHorn() {
   beep('horn')
   $('#horn').animate(
@@ -213,16 +221,19 @@ function press(k) {
   keys.add(k)
   if (k === 'Space' && count <= 0 && honk(g)) playHorn()
 }
-for (let el of document.querySelectorAll('[data-k]')) {
-  el.onpointerdown = (e) => {
-    el.setPointerCapture(e.pointerId)
-    el.classList.add('active')
-    press(el.dataset.k)
+for (const button of driveButtons) {
+  button.onpointerdown = (event) => {
+    if (mode !== 'play' || event.button !== 0) return
+    button.setPointerCapture(event.pointerId)
+    touches.set(event.pointerId, button)
+    button.classList.add('active')
+    if (button.dataset.k === 'Space' && count <= 0 && honk(g)) playHorn()
   }
-  el.onlostpointercapture = () => {
-    keys.delete(el.dataset.k)
-    el.classList.remove('active')
+  const release = (event) => {
+    touches.delete(event.pointerId)
+    if (!Array.from(touches.values()).includes(button)) button.classList.remove('active')
   }
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture = release
 }
 const key = (e) =>
   ({ KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' })[e.code] || e.code
@@ -337,9 +348,9 @@ function loop(t) {
   } else {
     elapsed += dt
     const input = {
-      gas: keys.has('ArrowUp'),
-      brake: keys.has('ArrowDown'),
-      steer: Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')),
+      gas: held('ArrowUp'),
+      brake: held('ArrowDown'),
+      steer: Number(held('ArrowRight')) - Number(held('ArrowLeft')),
     }
     while (elapsed >= 1 / 120 && !g.end) {
       const hornBeat = Math.ceil(g.weave)
@@ -353,6 +364,7 @@ function loop(t) {
   render(g, g.time + (g.anim || 0))
   if (g.end) {
     mode = 'ending'
+    clear()
     g.anim = 0
     $('#hud').classList.toggle('impact', !!g.impact)
     sound.stop()

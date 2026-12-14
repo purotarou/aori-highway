@@ -2,7 +2,7 @@
 <html lang="ja">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
   /><title>アオリハイウェイ</title>
   <style>
     * {
@@ -414,35 +414,73 @@
     }
     #touch {
       display: none;
-      pointer-events: auto;
       position: absolute;
-      bottom: 2%;
-      width: 100%;
-      padding: 0 3%;
-      gap: 1.2vw;
+      inset: auto 0 var(--control-bottom);
+      justify-content: space-between;
+      align-items: end;
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+    .touch-group {
+      display: grid;
+      grid-template-columns: repeat(2, var(--control-width));
+      gap: 8px;
+      pointer-events: auto;
     }
     #touch button {
-      background: #0a1536c9;
-      width: 13vw;
-      height: min(15vh, 14vw);
-      border: 2px solid #fff9;
-      border-radius: 0.6em;
-      font-size: 1.4em;
+      background: #122344ee;
+      min-height: var(--control-height);
+      border: 2px solid #ecf5ffe0;
+      border-radius: 14px;
+      box-shadow: 0 4px #060f24b8;
+      font-size: clamp(16px, 2.5vw, 29px);
+      transform: none;
     }
-    #touch button:nth-child(3) {
-      margin-left: auto;
-      color: var(--gold);
+    #touch .steer {
+      font-size: clamp(23px, 3.2vw, 40px);
+    }
+    #touch [data-k='Space'] {
+      grid-column: 1 / -1;
+      min-height: var(--horn-height);
+      color: var(--ink);
+      background: #ffde35;
+      border-color: #fff1a2;
+    }
+    #touch [data-k='ArrowUp'] {
+      background: #14694f;
+    }
+    #touch [data-k='ArrowDown'] {
+      background: #8a2d3b;
     }
     #touch button.active {
-      background: #ed5523;
+      background: #f65525;
+      color: white;
+      box-shadow: 0 1px #060f24;
+      transform: translateY(3px);
     }
-    @media (pointer: coarse), (max-aspect-ratio: 21/20) {
+    @media (any-pointer: coarse), (max-aspect-ratio: 21/20) {
+      #hud {
+        --control-width: clamp(55px, 10vw, 114px);
+        --control-height: clamp(58px, 11vh, 91px);
+        --horn-height: clamp(46px, 8vh, 65px);
+        --control-bottom: max(14px, calc(env(safe-area-inset-bottom) + 8px));
+      }
       #touch {
         display: flex;
       }
       #speed {
-        bottom: calc(4% + min(15vh, 14vw));
-        font-size: 0.82em;
+        bottom: calc(var(--control-bottom) + var(--control-height) + var(--horn-height) + 20px);
+        right: max(16px, env(safe-area-inset-right));
+        width: clamp(85px, 13vw, 143px);
+        font-size: max(12px, 0.82em);
+      }
+      #tools {
+        right: max(12px, calc(env(safe-area-inset-right) + 6px));
+        top: max(12px, calc(env(safe-area-inset-top) + 6px));
+      }
+      #tools .square {
+        min-width: 48px;
+        min-height: 48px;
       }
     }
     @media (max-aspect-ratio: 21/20) {
@@ -468,10 +506,6 @@
       }
       #message {
         font-size: 2em;
-      }
-      #touch button {
-        width: 17vw;
-        font-size: 1.2em;
       }
       #hud ~ #tools {
         font-size: 1.1em;
@@ -621,10 +655,16 @@
     <div id="speed"><svg id="dial" aria-label="速度計"></svg><span></span></div>
     <div id="weave" hidden></div>
     <div id="slow" hidden>NEAR MISS</div>
-    <div id="touch">
-      <button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button
-      ><button data-k="Space">煽る</button><button data-k="ArrowDown">減速</button
-      ><button data-k="ArrowUp">加速</button>
+    <div id="touch" aria-label="タッチ操作">
+      <div class="touch-group">
+        <button class="steer" data-k="ArrowLeft" aria-label="左に曲がる">◀</button>
+        <button class="steer" data-k="ArrowRight" aria-label="右に曲がる">▶</button>
+      </div>
+      <div class="touch-group">
+        <button data-k="Space">煽る</button>
+        <button data-k="ArrowDown">減速</button>
+        <button data-k="ArrowUp">加速</button>
+      </div>
     </div>
     <div id="message"></div>
     <div id="pop"></div>
