@@ -893,10 +893,56 @@
     #nameStatus:empty {
       display: none;
     }
-    .rankFallback {
-      display: block;
-      color: #b5ebff;
-      margin: 0.55em 0;
+    #scoreFiles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5em;
+      margin-top: 0.65em;
+    }
+    #scoreFiles button,
+    #scoreFiles label,
+    #exportResult {
+      background: #293e69;
+      color: white;
+      padding: 0.5em 0.85em;
+      border-radius: 0.38em;
+      font-size: 0.88em;
+    }
+    #scoreFiles button {
+      margin: 0;
+    }
+    #scoreFiles button:disabled {
+      opacity: 0.5;
+    }
+    #scoreFiles label {
+      cursor: pointer;
+    }
+    #scoreFiles input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    #scoreFiles label:has(+ input:focus-visible) {
+      outline: 2px solid white;
+    }
+    #fileStatus {
+      width: 100%;
+      font-size: 0.88em;
+      color: #a4dfff;
+    }
+    #fileStatus:empty {
+      display: none;
+    }
+    #exportResult {
+      margin: 0.7em auto 0;
+    }
+    .results article {
+      max-height: 96dvh;
+      overflow-y: auto;
+      touch-action: pan-y;
     }
     .leader span:nth-child(2) {
       overflow-wrap: anywhere;

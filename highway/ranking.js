@@ -1,3 +1,4 @@
+import { scoreFile, readScoreFile, validName } from './score-file.js'
 const host = 'https://aori-highway-scores.honeytomato1.chatgpt.site'
 const endpoint = location.origin === host ? '/scores' : host + '/scores'
 function read(key, fallback) {
@@ -20,6 +21,26 @@ const id = read(
 save('aoriDriver', id)
 let myDriver = read('aoriPublicName', null)
 let myName = read('aoriDisplayName', '')
+const shareId = read(
+  'aoriShareId',
+  Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => n.toString(16).padStart(2, '0')).join('')
+)
+save('aoriShareId', shareId)
+const shared = read('aoriSharedScoresV1', [{}, {}, {}])
+const exportable = read('aoriExportableScoresV1', [null, null, null])
+let preferFiles = read('aoriPreferFiles', false)
+const offlineName = () => myName || 'ドライバー ' + shareId.slice(0, 5).toUpperCase()
+function download(run) {
+  const data = scoreFile({ ...run, player: shareId, name: offlineName() })
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'aori-stage-' + (run.stage + 1) + '-' + run.points + '.json'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
 const aliases = [
   'ハヤブサ',
   'コメット',
@@ -95,7 +116,12 @@ export function finishRun(game, changes) {
   runs.sort(sortRows)
   record.points = runs[0].points
   save('aoriRecordsV2', stats)
-  return { stage, points, place, high, fastest, submit: () => online(stage, { points, changes }) }
+  const share = { stage, points, changes }
+  if (!exportable[stage] || points >= exportable[stage].points) {
+    exportable[stage] = share
+    save('aoriExportableScoresV1', exportable)
+  }
+  return { stage, points, place, high, fastest, share, submit: () => online(stage, { points, changes }) }
 }
 export function showResult(game, run, name, clock) {
   const desc = document.querySelector('#desc')
@@ -103,9 +129,11 @@ export function showResult(game, run, name, clock) {
  <div class="resultName">STAGE 0${run.stage + 1}　${name}</div>
  <div class="scoreBanner"><label>${run.high ? '★ NEW HIGH SCORE ★' : 'TOTAL SCORE'}</label>
  <div><strong>0</strong> <small>PT</small></div></div>
- <div class="places"><div>自己ランキング<b>${fmt(run.place)} 位</b></div><div>オンライン<b id="onlinePlace">集計中…</b></div></div>
+ <div class="places"><div>自己ランキング<b>${fmt(run.place)} 位</b></div><div>${preferFiles ? '友達' : 'オンライン'}<b id="onlinePlace">${preferFiles ? fmt(rank(Object.values(shared[run.stage]), run.points)) + ' 位' : '集計中…'}</b></div></div>
  <div class="summary"><div>最大コンボ<b>×${game.peak}</b></div><div>ギリギリ回避<b>${game.dodges} 回</b></div><div>距離<b>${Math.min(game.goal, Math.floor(game.s))} m</b></div></div>
- <div class="finishTime">${run.fastest ? '最速更新' : 'タイム'}　${clock(game.time)}　／　自己ベスト　${fmt(best(game.stage))} pt</div>`
+ <div class="finishTime">${run.fastest ? '最速更新' : 'タイム'}　${clock(game.time)}　／　自己ベスト　${fmt(best(game.stage))} pt</div>
+ <button type="button" id="exportResult">今回の記録ファイルを保存</button>`
+  desc.querySelector('#exportResult').onclick = () => download(run.share)
   const display = desc.querySelector('strong'),
     start = performance.now()
   function count(now) {
@@ -126,24 +154,30 @@ export function showResult(game, run, name, clock) {
       const retry = document.createElement('button')
       retry.textContent = '再接続'
       retry.onclick = submit
-      place.replaceChildren(retry)
+      place.replaceChildren(document.createTextNode('利用できません'), retry)
     }
   }
-  submit()
+  if (!preferFiles) submit()
 }
 export function showRanking(initial, names, clock, showOnline = false) {
   const desc = document.querySelector('#desc')
   let stage = initial,
-    world = showOnline
+    view = showOnline ? 2 : preferFiles ? 1 : 0
   desc.innerHTML = `<div class="stages">${names.map((n, i) => '<button data-stage="' + i + '">' + n + '</button>').join('')}</div>
- <div class="tabs"><button>自分</button><button>オンライン</button></div>
+ <div class="tabs"><button>自分</button><button>友達</button><button>オンライン</button></div>
  <div id="board"></div><div id="foot"></div>
  <form id="rankName" hidden>
   <label for="driverName">ランキング名</label>
   <input id="driverName" maxlength="32" autocomplete="off" required placeholder="16文字まで">
   <button type="submit">保存</button>
   <div id="nameStatus" role="status"></div>
- </form>`
+ </form>
+ <div id="scoreFiles" hidden>
+  <button id="saveScore" type="button">自己ベストを書き出す</button>
+  <label for="pickScore">記録を取り込む</label>
+  <input type="file" id="pickScore" accept=".json,application/json" multiple>
+  <div id="fileStatus" role="status"></div>
+ </div>`
   const stages = desc.querySelectorAll('.stages button'),
     tabs = desc.querySelectorAll('.tabs button')
   const board = desc.querySelector('#board'),
@@ -152,27 +186,73 @@ export function showRanking(initial, names, clock, showOnline = false) {
     input = form.querySelector('input')
   const status = form.querySelector('#nameStatus'),
     submit = form.querySelector('button')
+  const files = desc.querySelector('#scoreFiles')
+  const fileInput = files.querySelector('input')
+  const exportButton = files.querySelector('#saveScore')
+  const fileStatus = files.querySelector('#fileStatus')
+  exportButton.onclick = () => download(exportable[stage])
+  fileInput.onchange = async () => {
+    const list = Array.from(fileInput.files)
+    if (!list.length) return
+    fileInput.value = ''
+    let accepted = 0,
+      rejected = 0,
+      changedStage = stage
+    for (const file of list) {
+      try {
+        if (file.size > 140000) throw Error('Too large')
+        const record = readScoreFile(await file.text())
+        if (record.player === shareId) throw Error('Own record')
+        const scores = shared[record.stage]
+        if (!scores[record.player] || scores[record.player].points <= record.points)
+          scores[record.player] = record
+        changedStage = record.stage
+        accepted++
+      } catch {
+        rejected++
+      }
+    }
+    save('aoriSharedScoresV1', shared)
+    if (view === 1) stage = changedStage
+    fileStatus.textContent =
+      accepted + '件を読み込みました' + (rejected ? '。取り込めなかったファイル ' + rejected + '件' : '')
+    update()
+  }
   input.value = myName
   form.onsubmit = async (e) => {
     e.preventDefault()
     const name = input.value.trim()
-    if (!name || [...name].length > 16) {
+    if (!validName(name)) {
       status.textContent = '名前は1〜16文字で入力してください'
       return
     }
+    myName = name
+    save('aoriDisplayName', name)
+    status.textContent = 'この端末に保存しました'
+    if (view !== 2) {
+      update()
+      return
+    }
     submit.disabled = true
-    status.textContent = '保存中…'
     try {
       await online(stage, { action: 'rename', name })
-      status.textContent = '保存しました'
+      status.textContent = 'オンラインにも保存しました'
       await update()
     } catch {
-      status.textContent = '保存できませんでした。時間をおいて再度お試しください'
+      status.textContent = 'この端末に保存しました。オンライン名は接続できるときに保存できます'
     } finally {
       submit.disabled = false
     }
   }
   let generation = 0
+  function selectView(index) {
+    view = index
+    if (index) {
+      preferFiles = index === 1
+      save('aoriPreferFiles', preferFiles)
+    }
+    update()
+  }
   function paint(rows) {
     board.replaceChildren()
     if (!rows.length) {
@@ -183,18 +263,20 @@ export function showRanking(initial, names, clock, showOnline = false) {
       const pos = rank(rows, entry.points)
       const row = document.createElement('div')
       row.className = 'leader pos' + pos
-      const isMine = world && entry.driver === myDriver
+      const isMine =
+        (view === 2 && entry.driver === myDriver) || (view === 1 && entry.player === shareId)
       if (isMine) row.classList.add('mine')
-      const driver = world
-        ? (entry.name || alias(entry.driver)) + (isMine ? ' • YOU' : '')
-        : entry.date
-          ? new Date(entry.date).toLocaleString('ja-JP', {
-              month: 'numeric',
-              day: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            })
-          : '過去の自己ベスト'
+      const driver =
+        view !== 0
+          ? (entry.name || alias(entry.driver)) + (isMine ? ' • YOU' : '')
+          : entry.date
+            ? new Date(entry.date).toLocaleString('ja-JP', {
+                month: 'numeric',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : '過去の自己ベスト'
       for (const value of [pos + '位', driver, fmt(entry.points) + ' pt']) {
         const cell = document.createElement('span')
         cell.textContent = value
@@ -206,9 +288,19 @@ export function showRanking(initial, names, clock, showOnline = false) {
   async function update() {
     const current = ++generation
     stages.forEach((btn, i) => btn.setAttribute('aria-pressed', i === stage))
-    tabs.forEach((btn, i) => btn.setAttribute('aria-pressed', !!i === world))
-    form.hidden = !world
-    if (!world) {
+    tabs.forEach((btn, i) => btn.setAttribute('aria-pressed', i === view))
+    files.hidden = view !== 1
+    form.hidden = view === 0
+    exportButton.disabled = !exportable[stage]
+    if (view === 1) {
+      const rows = Object.values(shared[stage])
+      const own = exportable[stage]
+      if (own) rows.push({ player: shareId, points: own.points, name: offlineName() })
+      paint(rows.sort(sortRows))
+      foot.textContent = '友達から受け取った記録ファイルを取り込むと、この端末の順位が更新されます。'
+      return
+    }
+    if (view === 0) {
       paint(localRuns(stage))
       foot.textContent = '最速クリア　' + (stats[stage].time ? clock(stats[stage].time) : '--:--.---')
       return
@@ -227,13 +319,10 @@ export function showRanking(initial, names, clock, showOnline = false) {
       retry.textContent = '再接続'
       retry.onclick = update
       board.appendChild(retry)
-      if (location.origin !== host) {
-        const link = document.createElement('a')
-        link.className = 'rankFallback'
-        link.href = host + '/play?ranking=1'
-        link.textContent = 'ランキング用のページで遊ぶ'
-        board.appendChild(link)
-      }
+      const friends = document.createElement('button')
+      friends.textContent = '友達とファイルで比べる'
+      friends.onclick = () => selectView(1)
+      board.appendChild(friends)
     }
   }
   stages.forEach(
@@ -243,12 +332,6 @@ export function showRanking(initial, names, clock, showOnline = false) {
         update()
       })
   )
-  tabs.forEach(
-    (button, i) =>
-      (button.onclick = () => {
-        world = !!i
-        update()
-      })
-  )
+  tabs.forEach((button, i) => (button.onclick = () => selectView(i)))
   update()
 }
