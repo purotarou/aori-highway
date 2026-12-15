@@ -113,13 +113,16 @@ for (let stage = 0; stage < 3; stage++)
     assert.ok(g.combo > 1 && g.points > 4000 && g.pace > 50)
     assert.equal(seen.size, stage === 1 ? 2 : 3)
   })
-test('release stops lateral motion immediately through every curve', () => {
+test('release lets the car coast briefly, then holds its lane through every curve', () => {
   for (let stage = 0; stage < 3; stage++) {
     const g = race(stage)
     g.spawn = 100
     g.cars = []
     for (let i = 0; i < 30; i++) step(g, 1 / 120, { steer: 1 })
+    const start = g.x
+    for (let i = 0; i < 60; i++) step(g, 1 / 120, idle)
     const x = g.x
+    assert.ok(x - start > 0.45 && x - start < 1.1)
     for (let i = 0; i < 1200; i++) step(g, 1 / 120, { steer: 0, gas: true })
     assert.equal(g.x, x)
     assert.equal(g.vx, 0)
@@ -156,16 +159,18 @@ test('swerve suppresses held controls through slow motion and restores them when
   assert.ok(g.speed < control.speed)
 })
 
-test('a short press and reversal produce lateral movement on the first tick', () => {
+test('a short press moves immediately and reversal first brakes lateral motion', () => {
   for (const stage of [0, 1, 2]) {
     const game = race(stage)
     const previous = race(stage)
     step(previous, 1 / 120, { steer: 1 }, 1)
     step(game, 1 / 120, { steer: 1 })
     assert.ok(game.x > 4 * previous.x)
-    const x = game.x
+    const oldSpeed = game.vx
     step(game, 1 / 120, { steer: -1 })
-    assert.ok(game.x < x)
+    assert.ok(game.vx > 0 && game.vx < oldSpeed)
+    for (let i = 0; i < 12; i++) step(game, 1 / 120, { steer: -1 })
+    assert.ok(game.vx < 0)
   }
 })
 

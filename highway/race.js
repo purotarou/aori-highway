@@ -90,7 +90,7 @@ function spawn(g) {
     add(-from - to)
   g.spawn = eta - 0.28
 }
-export function step(g, dt, input, rulesVersion = 3) {
+export function step(g, dt, input, rulesVersion = 4) {
   if (g.end) return
   // Only the effect duration uses wall time. The time trial follows the simulation.
   const scale = timeScale(g)
@@ -114,15 +114,22 @@ export function step(g, dt, input, rulesVersion = 3) {
   const ds = g.speed * dt
   g.s += ds
   const steer = g.weave ? 0 : input.steer
-  if (!steer) g.vx = 0
-  else {
-    // Start turning immediately on a tap or a change of direction.
-    if (rulesVersion >= 2 && steer * g.vx <= 0) {
+  if (!steer) {
+    if (g.weave || rulesVersion < 4) g.vx = 0
+    else {
+      g.vx *= Math.exp(-dt * (wet ? 13 : 19))
+      if (Math.abs(g.vx) < 0.22) g.vx = 0
+    }
+  } else {
+    // From rest, a tap bites immediately. A moving car needs to brake before reversing.
+    const reversing = steer * g.vx < 0
+    if (rulesVersion >= 2 && (g.vx === 0 || (rulesVersion < 4 && reversing))) {
       const launchSpeed = rulesVersion === 2 ? (wet ? 4.5 : 5.5) : wet ? 5 : 6
       g.vx = steer * launchSpeed
     }
     const maxLateralSpeed = rulesVersion <= 2 ? (wet ? 12.5 : 12) : wet ? 13.5 : 13.2
-    g.vx += (steer * maxLateralSpeed - g.vx) * (1 - Math.exp(-dt * (wet ? 6.7 : 12)))
+    const response = rulesVersion >= 4 && reversing ? (wet ? 19 : 24) : wet ? 6.7 : 12
+    g.vx += (steer * maxLateralSpeed - g.vx) * (1 - Math.exp(-dt * response))
   }
   const prev = sweep(g.weave)
   g.weave = Math.max(0, g.weave - dt)
