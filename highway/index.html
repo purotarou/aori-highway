@@ -556,6 +556,303 @@
       paint-order: stroke fill;
       -webkit-text-stroke: 0.18em #081631;
     }
+    html,
+    body,
+    body * {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+    }
+    #touch button {
+      touch-action: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    #touch button:hover,
+    #touch button:focus {
+      filter: none;
+    }
+    #records {
+      width: auto;
+      gap: 0.45em;
+      color: #ffdf30;
+      padding: 0 0.82em;
+    }
+    #records span {
+      color: white;
+      font-size: 0.8em;
+    }
+    #score {
+      padding: 0.36em 0.62em 0.46em;
+      min-width: 5.7em;
+      border: 0.08em solid #f3c34a;
+      background: linear-gradient(120deg, #142c57f7, #0c1432f5 70%, #502752);
+      box-shadow:
+        0 0.17em #071330,
+        inset 0 0.06em #fff9,
+        0 0 0.48em #ffde463d;
+    }
+    #score.hot {
+      box-shadow:
+        0 0 0.7em #ff7a20,
+        inset 0 0.05em #fff8;
+      border-color: #ffed81;
+    }
+    #score small {
+      letter-spacing: 0.14em;
+      color: #fff3b0;
+      font-size: 0.4em;
+      margin-bottom: 0.05em;
+    }
+    #score span,
+    .scoreBanner strong {
+      font-family: 'Arial Black', Arial, sans-serif;
+      font-style: italic;
+      letter-spacing: -0.05em;
+      background: linear-gradient(#fff 12%, #fff6af 33%, #ffde36 59%, #ff9e16 95%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      text-shadow: none;
+      filter: drop-shadow(0 0.06em #933d0a);
+      padding-right: 0.1em;
+    }
+    #score span {
+      font-size: 1.24em;
+    }
+    #score b {
+      display: inline-block;
+      margin-left: 0.32em;
+      color: white;
+      background: #ee4620;
+      padding: 0.08em 0.3em;
+      transform: skew(-8deg);
+      border-radius: 0.15em;
+      font-size: 0.6em;
+    }
+    #personalBest {
+      font-size: 0.43em;
+      letter-spacing: 0.07em;
+      color: #8df5ff;
+      margin-top: 0.33em;
+    }
+    #weave {
+      top: calc(3.8vh + 6.35em);
+    }
+    #slow {
+      top: calc(3.8vh + 8.9em);
+    }
+    #modal.results,
+    #modal.rankings {
+      background: radial-gradient(ellipse at center, #0b153167, #04091ce6);
+    }
+    .results article,
+    .rankings article {
+      position: relative;
+      overflow: hidden;
+      font-size: min(2.7vh, 4.15vw, 21px);
+      width: min(94vw, 29em);
+      padding: 1.12em 1.45em;
+      border: 0.16em solid #ffe062;
+      background: linear-gradient(148deg, #223d75, #111d40 45%, #111934 75%, #263562);
+      box-shadow:
+        0 0 0 0.28em #09102e,
+        0 0.55em 0 #080f2b,
+        0 0 2.6em #07153f;
+      animation: arrive 0.3s ease-out;
+    }
+    @keyframes arrive {
+      from {
+        transform: translateY(15px) scale(0.92);
+        opacity: 0;
+      }
+    }
+    .results article:before,
+    .rankings article:before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 0.43em;
+      background: repeating-linear-gradient(120deg, #f1c337 0 0.5em, #0e1c45 0.5em 1em);
+    }
+    .results h2,
+    .rankings h2 {
+      font-size: 1.6em;
+      color: white;
+      text-shadow: 0 0.1em #07122d;
+      margin: 0 0 0.16em;
+    }
+    .resultName {
+      color: #97d7ff;
+      margin: 0.24em 0 0.72em;
+    }
+    .scoreBanner {
+      background: repeating-linear-gradient(-60deg, #0d1933 0 12px, #0a152c 12px 24px);
+      padding: 0.8em 0 0.6em;
+      border-block: 1px solid #f9c54488;
+      margin: 0 -2em;
+      line-height: 1.14;
+    }
+    .scoreBanner label {
+      letter-spacing: 0.16em;
+      color: #ffdc35;
+      font: italic 1000 1.04em Arial;
+    }
+    .scoreBanner strong {
+      font-size: 4.6em;
+      line-height: 1.15;
+      font-weight: 1000;
+    }
+    .scoreBanner small {
+      display: inline;
+      font-size: 1.15em;
+      color: #ffe573;
+    }
+    .places,
+    .summary,
+    .tabs,
+    .stages {
+      display: flex;
+      gap: 0.55em;
+      margin-top: 0.94em;
+    }
+    .places div,
+    .summary div,
+    .tabs button,
+    .stages button {
+      flex: 1;
+    }
+    .places div {
+      border: 1px solid #85d8fa7a;
+      background: #1d3664;
+      border-radius: 0.44em;
+      padding: 0.36em 0.1em;
+      color: #d4efff;
+    }
+    .places b,
+    .summary b {
+      display: block;
+      font-size: 1.6em;
+      line-height: 1.4;
+      font-style: italic;
+    }
+    .places div + div {
+      background: linear-gradient(125deg, #59314a, #3c2c48);
+      border-color: #e39e45;
+    }
+    .places button,
+    #board button {
+      font-size: 0.8em;
+      margin: 0.2em auto;
+      padding: 0.2em 0.8em;
+      border-radius: 0.35em;
+    }
+    .summary {
+      font-size: 0.9em;
+      color: #aac2e7;
+    }
+    .summary b {
+      color: white;
+      font-size: 1.3em;
+    }
+    .finishTime {
+      border-top: 1px solid #fff2;
+      margin-top: 0.86em;
+      padding-top: 0.66em;
+      font-size: 0.9em;
+      color: #b0d5f6;
+      font-variant-numeric: tabular-nums;
+    }
+    .results .primary,
+    .rankings .primary {
+      margin-top: 0.85em;
+    }
+    .results #more {
+      margin-top: 0.75em;
+    }
+    .stages button,
+    .tabs button {
+      margin: 0;
+      padding: 0.7em 0.18em;
+      background: #071533;
+      border-radius: 0.3em;
+      color: #adc2e6;
+      font-size: 0.96em;
+    }
+    .stages button[aria-pressed='true'] {
+      background: #315885;
+      color: white;
+      box-shadow: inset 0 -3px #55e7ff;
+    }
+    .tabs button[aria-pressed='true'] {
+      background: #ffdf37;
+      color: #0b1934;
+    }
+    #board {
+      margin-top: 0.72em;
+      min-height: 7em;
+      max-height: 36vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: #09152eaa;
+      border-radius: 0.4em;
+      padding: 0.42em 0.76em;
+    }
+    #board,
+    #board * {
+      touch-action: pan-y;
+    }
+    .leader {
+      display: grid;
+      grid-template-columns: 3.1em 1fr auto;
+      align-items: center;
+      text-align: left;
+      padding: 0.56em 0;
+      border-bottom: 1px solid #43567480;
+      font-variant-numeric: tabular-nums;
+    }
+    .leader span:last-child {
+      font-style: italic;
+      font-size: 1.14em;
+    }
+    .leader.pos1 {
+      color: #ffdf4c;
+    }
+    .leader.pos2 {
+      color: #bfeaff;
+    }
+    .leader.pos3 {
+      color: #ffad70;
+    }
+    .mine {
+      background: #334c7a;
+    }
+    #foot {
+      margin-top: 0.74em;
+      color: #99dcff;
+    }
+    @media (max-aspect-ratio: 21/20) {
+      #records span {
+        display: none;
+      }
+      #records {
+        padding: 0 0.48em;
+      }
+      #score {
+        font-size: min(2.95vw, 1.2em);
+        padding: 0.38em;
+      }
+      #score span {
+        font-size: 1.12em;
+      }
+      #weave {
+        top: 10vh;
+      }
+      #slow {
+        top: 14vh;
+      }
+    }
   </style>
   <canvas id="sky"></canvas>
   <div id="world"></div>
@@ -645,6 +942,7 @@
   <div id="hud" hidden>
     <div class="panel" id="score">
       <small>AORI SCORE</small><span></span><b></b>
+      <div id="personalBest"></div>
       <div id="chain"></div>
     </div>
     <div class="panel" id="timer">
@@ -671,13 +969,14 @@
     <div id="horn" hidden>プップー！</div>
   </div>
   <div id="tools">
-    <button class="square" id="records" aria-label="自己ベスト">
+    <button class="square" id="records" aria-label="ランキング">
       <svg viewBox="0 0 24 24">
         <path
           fill-rule="evenodd"
           d="M5 2H19V4H23V10L19 14H16L14 16H13V19H18V22H6V19H11V16H10L8 14H5L1 10V4H5ZM3 6V9L6 12H7L5 6ZM21 6H19L17 12H18L21 9Z"
         />
       </svg>
+      <span>ランキング</span>
     </button>
     <button class="square" id="sound" aria-label="サウンド">
       <svg viewBox="0 0 24 24">

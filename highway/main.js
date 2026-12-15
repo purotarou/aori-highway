@@ -1,3 +1,5 @@
+import { finishRun, showResult, showRanking, best } from './ranking.js'
+import { bindControls } from './controls.js'
 import { configure, resize, render } from './world.js'
 const $ = (s) => document.querySelector(s),
   names = ['朝の住宅街', '夕暮れの山道', '深夜の封鎖区']
@@ -9,7 +11,7 @@ function select(n) {
   document.querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', stage === i))
   $('#weather').innerHTML =
     stage === 1
-      ? '<path fill="#ff8b38" d="M3 12V7H6V4H13V7H16V12Z"/><path fill="#ffc787" d="M1 12H21V14H1ZM4 16H19V18H4Z"/><path fill="#7ceeff" d="M10 19H13L11 23H8ZM16 19H19L17 23H14Z"/>'
+      ? '<path fill="#ff8b38" d="M3 12V7H6V4H13V7H16V12Z"/><path fill="#ffc787" d="M1 12H21V14H1ZM4 16H19V18H4Z"/>'
       : stage
         ? '<path fill="#d6eaff" d="M2 8H5V5H9V2H15V5H18V8H22V14H2Z"/><path fill="#49d7ff" d="M6 16H9L7 21H4ZM12 16H15L13 21H10ZM18 16H21L19 21H16Z"/>'
         : '<path fill="#ffda24" d="M7 7H17V17H7ZM11 1H13V5H11ZM11 19H13V23H11ZM1 11H5V13H1ZM19 11H23V13H19ZM4 4H7V7H4ZM17 17H20V20H17ZM4 17H7V20H4ZM17 4H20V7H17Z"/>'
@@ -26,8 +28,7 @@ import { createDial } from './dial.js'
 const dial = createDial($('#dial'))
 import { race, step, honk, close, timeScale } from './race.js'
 import { createAudio } from './audio.js'
-const sound = createAudio(),
-  keys = new Set()
+const sound = createAudio()
 let mode = 'menu',
   enabled = true,
   g,
@@ -36,20 +37,24 @@ let mode = 'menu',
   count = 0,
   action,
   secondary
-let stats = [{}, {}, {}]
-try {
-  stats = JSON.parse(localStorage.aoriRecordsV2 || 'null') || stats
-} catch {}
 function beep(name) {
   if (enabled) sound.beep(name)
 }
-function clear() {
-  keys.clear()
-  for (const [id, button] of touches) {
-    if (button.hasPointerCapture(id)) button.releasePointerCapture(id)
-    button.classList.remove('active')
+const {
+  clear,
+  held,
+  keyboard: keys,
+  buttons: driveButtons,
+} = bindControls(() => mode === 'play', tryHonk)
+let changes = [],
+  frame = 0,
+  lastMask = 0,
+  pendingHorn = false
+function tryHonk() {
+  if (count <= 0 && honk(g)) {
+    pendingHorn = true
+    playHorn()
   }
-  touches.clear()
 }
 function screen(home) {
   $('#modal').hidden = true
@@ -70,6 +75,9 @@ function start() {
   if (enabled) sound.unlock()
   mode = 'play'
   g = race(stage)
+  changes = []
+  frame = lastMask = 0
+  pendingHorn = false
   $('#hud').classList.remove('impact')
   rewardId = tick = 0
   count = 2.4
@@ -81,6 +89,7 @@ function start() {
 
 function dialog(title, body, first, ok, second, cancel) {
   clear()
+  $('#modal').className = mode === 'end' ? 'results' : ''
   $('#modal').hidden = false
   $('h2').textContent = title
   $('#desc').innerHTML = body
@@ -110,25 +119,12 @@ function pause() {
 function end() {
   mode = 'end'
   sound.stop()
-  let record = stats[stage],
-    won = g.end === 'FINISH!',
-    points = Math.floor(g.points)
-  let isBest = won && (!record.time || g.time < record.time)
-  if (isBest) record.time = g.time
-  record.points = Math.max(points, record.points || 0)
-  try {
-    localStorage.aoriRecordsV2 = JSON.stringify(stats)
-  } catch {}
-
+  const won = g.end === 'FINISH!'
+  const run = finishRun(g, changes)
+  if (run.high) beep('bonus')
   dialog(
     g.end,
-    'STAGE 0' +
-      (stage + 1) +
-      '　' +
-      names[stage] +
-      row('煽りスコア', points.toLocaleString() + ' pt') +
-      row('走行距離', Math.min(g.goal, Math.floor(g.s)) + ' m') +
-      row(isBest ? '最速記録更新！' : 'タイム', clock(g.time)),
+    '',
     won && stage < 2 ? '次のステージへ' : 'もう一度',
     () => {
       if (won && stage < 2) select(stage + 1)
@@ -137,6 +133,7 @@ function end() {
     'タイトルへ',
     menu
   )
+  showResult(g, run, names[stage], clock)
 }
 const row = (a, b) => '<div class="row">' + a + '<b>' + b + '</b></div>'
 function clock(t) {
@@ -157,7 +154,7 @@ $('#help').onclick = () => {
   mode = 'info'
   dialog(
     '操作方法',
-    '黄色い車を追って最速ゴールを狙おう！' +
+    '黄色い車を追って最高得点を狙おう！' +
       row('ハンドル', '← → ／ A D') +
       row('加速・減速', '↑ ↓ ／ W S') +
       row('煽る（1回ずつ）', 'Space ／ 煽るボタン') +
@@ -169,21 +166,9 @@ $('#help').onclick = () => {
 }
 $('#records').onclick = () => {
   mode = 'info'
-  dialog(
-    '自己ベスト',
-    names
-      .map((n, i) =>
-        row(
-          '0' + (i + 1) + '　' + n,
-          (stats[i].points || 0).toLocaleString() +
-            ' pt<br>' +
-            (stats[i].time ? clock(stats[i].time) : '--:--.---')
-        )
-      )
-      .join('') + '<p>最高得点 ／ 最速クリアタイム</p>',
-    '戻る',
-    back
-  )
+  dialog('ランキング', '', '戻る', back)
+  $('#modal').className = 'rankings'
+  showRanking(stage, names, clock)
 }
 $('#start').onclick = start
 $('#pause').onclick = pause
@@ -201,11 +186,6 @@ $('#sound').onclick = () => {
   )
   $('#sound').setAttribute('aria-pressed', enabled)
 }
-const driveButtons = document.querySelectorAll('#touch button')
-const touches = new Map()
-function held(code) {
-  return keys.has(code) || Array.from(touches.values()).some((button) => button.dataset.k === code)
-}
 function playHorn() {
   beep('horn')
   $('#horn').animate(
@@ -219,21 +199,7 @@ function playHorn() {
 }
 function press(k) {
   keys.add(k)
-  if (k === 'Space' && count <= 0 && honk(g)) playHorn()
-}
-for (const button of driveButtons) {
-  button.onpointerdown = (event) => {
-    if (mode !== 'play' || event.button !== 0) return
-    button.setPointerCapture(event.pointerId)
-    touches.set(event.pointerId, button)
-    button.classList.add('active')
-    if (button.dataset.k === 'Space' && count <= 0 && honk(g)) playHorn()
-  }
-  const release = (event) => {
-    touches.delete(event.pointerId)
-    if (!Array.from(touches.values()).includes(button)) button.classList.remove('active')
-  }
-  button.onpointerup = button.onpointercancel = button.onlostpointercapture = release
+  if (k === 'Space') tryHonk()
 }
 const key = (e) =>
   ({ KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' })[e.code] || e.code
@@ -308,7 +274,11 @@ function feedback() {
 function updateHud() {
   feedback()
   $('#chain').style.width = (g.chain / 4.4) * 100 + '%'
-  $('#score span').textContent = Math.floor(g.points).toLocaleString()
+  const score = Math.floor(g.points)
+  $('#score span').textContent = score.toLocaleString('ja-JP')
+  $('#personalBest').textContent =
+    score > best(stage) ? '★ BEST 更新' : 'BEST  ' + best(stage).toLocaleString('ja-JP')
+  $('#score').classList.toggle('hot', g.combo >= 3)
   $('#score b').textContent = '×' + g.combo
   $('#timer span').textContent = clock(g.time)
   $('#timer b').textContent = Math.max(0, Math.ceil(g.goal - g.s)) + ' m'
@@ -337,7 +307,7 @@ function loop(t) {
   if (mode === 'ending') {
     g.anim += dt
     render(g, g.time + (g.anim || 0))
-    if (g.anim >= (g.impact ? 1.2 : 0.74)) end()
+    if (g.anim >= (g.impact || g.end === 'コースアウト！' ? 1.2 : 0.74)) end()
     return
   }
   if (mode !== 'play') return
@@ -353,6 +323,15 @@ function loop(t) {
       steer: Number(held('ArrowRight')) - Number(held('ArrowLeft')),
     }
     while (elapsed >= 1 / 120 && !g.end) {
+      const mask =
+        (input.gas ? 1 : 0) |
+        (input.brake ? 2 : 0) |
+        (input.steer > 0 ? 4 : 0) |
+        (input.steer < 0 ? 8 : 0)
+      if (pendingHorn || mask !== lastMask) changes.push([frame, mask | (pendingHorn ? 16 : 0)])
+      lastMask = mask
+      pendingHorn = false
+      frame++
       const hornBeat = Math.ceil(g.weave)
       step(g, 1 / 120, input)
       if (!g.end && g.weave > 0 && Math.ceil(g.weave) < hornBeat) playHorn()

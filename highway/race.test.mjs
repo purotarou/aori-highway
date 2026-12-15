@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { race, step, honk, crossed, sweep, timeScale, drift } from './race.js'
+import { race, step, honk, crossed, sweep, timeScale } from './race.js'
 test('swept impact includes tunnelling and excludes touching', () => {
   for (let [d, v, t, want] of [
     [5, -100, 0.12, true],
@@ -71,10 +71,12 @@ test('slow motion requires clearing an obstacle, respects race clock and expires
   for (const [kind, x, bonus] of [
     ['normal', 1, false],
     ['normal', 2.29, true],
-    ['normal', 2.35, false],
+    ['normal', 2.35, true],
+    ['normal', 2.41, false],
     ['normal', 4, false],
     ['work', 2.53, true],
-    ['work', 2.63, false],
+    ['work', 2.63, true],
+    ['work', 2.68, false],
   ]) {
     const g = race(0)
     g.cars = [{ x, d: kind === 'work' ? -2.6 : -3.9, speed: 0, kind }]
@@ -98,7 +100,7 @@ for (let stage = 0; stage < 3; stage++)
     let steer = 0
     for (let i = 0; i < 120 * 90 && !g.end; i++) {
       if (i % 12 === 0) {
-        let e = g.tx - g.x + sweep(g.weave) - (g.vx + drift(g)) * (stage ? 0.16 : 0.09) - drift(g) * 0.08
+        const e = g.tx - g.x + sweep(g.weave)
         steer = Math.abs(e) < 0.38 ? 0 : Math.sign(e)
         if (g.goal - g.s < 0.4 * g.speed) honk(g)
       }
@@ -109,14 +111,16 @@ for (let stage = 0; stage < 3; stage++)
     assert.ok(g.combo > 1 && g.points > 4000 && g.pace > 50)
     assert.equal(seen.size, stage === 1 ? 2 : 3)
   })
-test('a straight run without steering fails on the first sharp turn in each stage', () => {
+test('release stops lateral motion immediately through every curve', () => {
   for (let stage = 0; stage < 3; stage++) {
     const g = race(stage)
-    g.cars = []
     g.spawn = 100
-    for (let i = 0; i < 120 * 9 && !g.end; i++) step(g, 1 / 120, { steer: 0, gas: true })
-    assert.equal(g.end, 'コースアウト！')
-    assert.ok(g.s > 99 && g.s < 250)
+    g.cars = []
+    for (let i = 0; i < 30; i++) step(g, 1 / 120, { steer: 1 })
+    const x = g.x
+    for (let i = 0; i < 1200; i++) step(g, 1 / 120, { steer: 0, gas: true })
+    assert.equal(g.x, x)
+    assert.equal(g.vx, 0)
   }
 })
 test('all local obstacles collide with the player and prevent a bonus', () => {

@@ -20,6 +20,8 @@ export function race(stage) {
     ],
     wave: 0,
     awards: 0,
+    peak: 1,
+    dodges: 0,
     spawn: 0,
     points: 0,
     combo: 1,
@@ -43,6 +45,7 @@ function award(g, msg, points) {
   g.life = 0.78
   g.chain = 4.4
   g.combo = Math.min(9, g.combo + 1)
+  g.peak = Math.max(g.peak, g.combo)
 }
 export function honk(g) {
   if (g.weave > 0 || g.end) return false
@@ -58,16 +61,12 @@ export function honk(g) {
   if (near) g.boost = 1.45
   return true
 }
-// The player can steer the center of this sweep. The ends have zero lateral velocity.
+// The ends have zero lateral velocity.
 export const sweep = (t) =>
   t <= 0 || t >= 3 ? 0 : 3.1 * Math.sin((5 * Math.PI * t) / 3) * Math.sin((Math.PI * t) / 3)
 export const timeScale = (g) => (g.slow > 0 ? 0.38 + 0.62 * Math.max(0, 1 - g.slow / 0.25) ** 2 : 1)
 export const curvePhase = (s) => Math.max(0, s - 99) / 48
 export const curvePower = (stage) => [16, 20, 22][stage]
-export function drift(g) {
-  const k = Math.sin(curvePhase(g.s))
-  return k * Math.min(6.65, curvePower(g.stage) * 0.31 * (g.speed / 40) ** 1.4)
-}
 // Each wave has one safe lane for the taxi, alternating the direction of its dodge.
 function spawn(g) {
   const i = g.wave++,
@@ -97,7 +96,7 @@ export function step(g, dt, input) {
   const scale = timeScale(g)
   g.slow = Math.max(0, g.slow - dt)
   dt *= scale
-  const wet = g.stage > 0
+  const wet = g.stage === 2
   g.time += dt
   for (const k of ['chain', 'life', 'boost', 'flash', 'spawn']) g[k] = Math.max(0, g[k] - dt)
   if (!g.chain) g.combo = 1
@@ -114,14 +113,14 @@ export function step(g, dt, input) {
   }
   const ds = g.speed * dt
   g.s += ds
-  const force = drift(g)
-  g.vx +=
-    ((g.weave ? 0 : input.steer) * (wet ? 12.5 : 12) - g.vx) * (1 - Math.exp(-dt * (wet ? 6.7 : 12)))
+  const steer = g.weave ? 0 : input.steer
+  if (!steer) g.vx = 0
+  else g.vx += (steer * (wet ? 12.5 : 12) - g.vx) * (1 - Math.exp(-dt * (wet ? 6.7 : 12)))
   const prev = sweep(g.weave)
   g.weave = Math.max(0, g.weave - dt)
   if (g.weave < 1e-9) g.weave = 0
   g.lateral = g.vx + (sweep(g.weave) - prev) / dt
-  g.x += (g.lateral + force) * dt
+  g.x += g.lateral * dt
   if (Math.abs(g.x) > 6.45) g.end = 'コースアウト！'
   if (g.gap > 78) g.end = '見失った！'
   if (!g.spawn) spawn(g)
@@ -148,7 +147,7 @@ export function step(g, dt, input) {
             cones: 'コーンに激突！',
             delivery: '配送車に激突！',
           }[o.kind] || 'クラッシュ！'
-      } else if (dx - impactWidth < 0.24) o.tight = true
+      } else if (dx - impactWidth < 0.32) o.tight = true
     }
     if (o.d <= -radius && !o.passed) {
       o.passed = true
@@ -157,6 +156,7 @@ export function step(g, dt, input) {
   }
   if (dodged && !g.end) {
     award(g, 'ギリギリ回避！', 250)
+    g.dodges++
     g.slow = 0.75
   }
   g.cars = g.cars.filter((o) => o.d > -14)

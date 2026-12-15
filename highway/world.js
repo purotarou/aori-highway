@@ -16,17 +16,21 @@ const rear = document.querySelector('#rear')
 const lead = { value: 0 },
   phase = { value: 0 },
   amp = { value: 0 }
+const brokenSide = { value: 0 }
 const asphalt = new T.MeshBasicMaterial({ vertexColors: true })
 asphalt.onBeforeCompile = (s) => {
+  s.uniforms.brokenSide = brokenSide
   s.uniforms.lead = lead
   s.uniforms.phase = phase
   s.uniforms.amp = amp
   s.vertexShader =
-    'uniform float phase,amp,lead;\n' +
+    'uniform float phase,amp,lead,brokenSide;\n' +
     s.vertexShader.replace(
       '#include <project_vertex>',
       `
  vec4 p=modelMatrix*instanceMatrix*vec4(transformed,1.);
+ vec3 center=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+ if(abs(center.z)<3.6 && abs(center.x*brokenSide-6.92)<.18 && center.y>0.1 && center.y<0.9) p.y-=40.;
  float t=(-p.z-lead)/48.;
  if(lead>0.) t=max(0.,t);
  p.x+=amp*(sin(phase+t)-sin(phase)-t*cos(phase));
@@ -169,7 +173,7 @@ function tile(index) {
         b(s * 6.94, 0.86, z, 0.24, 0.052, 2, night ? 0x929bb5 : 0xf3fcff)
         b(s * 6.93, 0.43, z, 0.16, 0.72, 0.14, 0x536381)
         if (j % 2 === 0) b(s * 6.81, 0.738, z, 0.07, 0.105, 0.32, 0xff9426)
-        if (stage && j % 3 === 0)
+        if (night && j % 3 === 0)
           for (let m = 0; m < 8; m++)
             b(
               s * (4.4 + r() * 1.55),
@@ -245,6 +249,33 @@ let tiles = []
 const player = car('sport', 0xff311c),
   target = car('taxi', 0xffbd09),
   cop = car('police', 0xf9fcff)
+const railParts = new T.Group()
+const fragmentRandom = random(72)
+const beam = new T.BoxGeometry(0.62, 0.16, 0.25)
+const metal = new T.MeshBasicMaterial({ color: 0xbddaf4 })
+const reflector = new T.MeshBasicMaterial({ color: 0xff9012 })
+for (let i = 0; i < 38; i++) {
+  const fragment = new T.Mesh(beam, i % 5 ? metal : reflector)
+  fragment.userData = {
+    out: 1 + fragmentRandom() * 5,
+    up: 3 + fragmentRandom() * 6,
+    spin: fragmentRandom() * 20 - 10,
+    z0: fragmentRandom() * 7 - 3.5,
+  }
+  railParts.add(fragment)
+}
+scene.add(railParts)
+function breakRail(side, t) {
+  brokenSide.value = side
+  railParts.visible = !!side
+  if (!side) return
+  for (const part of railParts.children) {
+    const { out, up, spin, z0 } = part.userData
+    part.position.set(side * (6.95 + out * t), 0.72 + up * t - 8 * t * t, z0 * (1 + t) - t * 2)
+    part.rotation.set(spin * t, spin * t * 0.7, spin * t * 1.4)
+    part.scale.setScalar((part.material === metal ? 1 : 0.48) * Math.max(0, Math.min(1, (1.2 - t) * 3)))
+  }
+}
 const debris = carDebris(player.children[0])
 scene.add(player, target, cop, debris.mesh)
 const pool = Array.from({ length: 12 }, (_, i) => {
@@ -400,6 +431,7 @@ export function render(g, t) {
   cop.visible = false
   for (const group of Object.values(specials)) for (const obj of group) obj.visible = false
   let dx = menu ? (portrait ? 0.28 : Math.min(2.4, (W / H) * 2.85 - 2.95)) : g.x
+  breakRail(!menu && g.anim && g.end === 'コースアウト！' ? Math.sign(dx) : 0, g?.anim || 0)
   debris.mesh.visible = false
   place(player, dx, 0, menu ? 0.24 : -Math.tanh(g.lateral / 16) * 0.36)
   player.rotation.z = menu ? 0 : -Math.tanh(g.lateral / 16) * 0.11
@@ -416,15 +448,15 @@ export function render(g, t) {
     place(sign, 0, 31)
   } else {
     camera.position.set(g.x * (portrait ? 0.87 : 0.59), portrait ? 6.2 : 5.95, portrait ? 14.2 : 11.9)
-    camera.position.x += sin(t * 92) * (0.1 * speedEffect + 0.34 * shake)
+    camera.position.x += sin(t * 92) * 0.34 * shake
     camera.position.y += cos(t * 77) * (0.06 * speedEffect + 0.26 * shake)
     place(target, g.tx, g.gap)
     place(sign, 0, 91 - ((dist + 10) % 310) + ((dist + 10) % 310 > 110 ? 310 : 0))
     sign.position.y = 3.6
     if (g.goal - dist < 170) place(finish, 0, g.goal - dist)
-    if (stage || g.flash > 0) {
+    if (night || g.flash > 0) {
       place(shine, g.x, 0, -Math.tanh(g.lateral / 16) * 0.36)
-      shine.material.opacity = (stage ? 0.1 : 0) + g.flash * 2.5
+      shine.material.opacity = (night ? 0.1 : 0) + g.flash * 2.5
     }
     const crash = g.anim || 0
     if (crash && g.end === 'コースアウト！') {
@@ -459,11 +491,7 @@ export function render(g, t) {
     }
     if (stage === 2) place(cop, g.x * 0.84, -5.5 - g.police * 0.42)
   }
-  camera.lookAt(
-    camera.position.x + (menu ? 0 : (bend(48) * camera.position.z) / 100),
-    camera.position.y,
-    0
-  )
+  camera.lookAt(camera.position.x, camera.position.y, 0)
   renderer.render(scene, camera)
   if (!menu && stage === 2) {
     const rect = rear.getBoundingClientRect()
@@ -489,7 +517,7 @@ export function render(g, t) {
   arrow.hidden = !menu && g.gap > 65
   const c = fx.getContext('2d')
   c.clearRect(0, 0, W, H)
-  if (stage) {
+  if (night) {
     c.fillStyle = 'rgba(175,226,255,.48)'
     for (let i = 0; i < W * 0.34; i++) {
       let y = ((i * 487.55 + t * (530 + (i % 8) * 76)) % (H + 50)) - 25,
