@@ -168,7 +168,7 @@ $('#records').onclick = () => {
   mode = 'info'
   dialog('ランキング', '', '戻る', back)
   $('#modal').className = 'rankings'
-  showRanking(stage, names, clock, location.search.includes('ranking=1'))
+  showRanking(stage, names, clock)
 }
 $('#start').onclick = start
 $('#pause').onclick = pause

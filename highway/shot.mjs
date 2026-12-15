@@ -8,13 +8,6 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 500))
   })
-  // Keep automated test runs off the production board.
-  await page.route('**/scores?stage=*', (route) =>
-    route.fulfill({
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      json: { rank: 3, driver: '0123456789ab01234567', top: [] },
-    })
-  )
   await page.goto(new URL('AoriHighway.html', import.meta.url).href)
   page.setDefaultTimeout(7500)
   const click = (id) => page.click('#' + id)
@@ -27,6 +20,7 @@ try {
   await shot('help')
   await click('ok')
   await click('records')
+  assert.deepEqual(await page.locator('.tabs button').allTextContents(), ['自分', '友達'])
   await click('ok')
   await click('sound')
   await click('sound')
@@ -66,7 +60,7 @@ try {
 
   await page.waitForSelector('#modal:visible')
   await page.keyboard.up('ArrowRight')
-  await page.waitForFunction(() => document.querySelector('#onlinePlace')?.textContent === '3 位')
+  assert.match(await page.locator('#friendsPlace').innerText(), /1 位/)
   await shot('end')
   assert.ok((await page.innerText('h2')) !== 'PAUSE')
   await click('more')
