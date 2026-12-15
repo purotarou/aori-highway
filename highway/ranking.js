@@ -1,4 +1,4 @@
-import { scoreFile, readScoreFile, validName } from './score-file.js'
+import { scoreFile, readScoreFile, validName, legacyFormat, scoreFormat } from './score-file.js'
 function read(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback
@@ -23,7 +23,7 @@ const exportable = read('aoriExportableScoresV1', [null, null, null])
 let preferFiles = read('aoriPreferFiles', false)
 const offlineName = () => myName || 'ドライバー ' + shareId.slice(0, 5).toUpperCase()
 function download(run) {
-  const data = scoreFile({ ...run, player: shareId, name: offlineName() })
+  const data = scoreFile({ format: legacyFormat, ...run, player: shareId, name: offlineName() })
   const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
   const link = document.createElement('a')
   link.href = url
@@ -56,7 +56,7 @@ export function finishRun(game, changes) {
   runs.sort(sortRows)
   record.points = runs[0].points
   save('aoriRecordsV2', stats)
-  const share = { stage, points, changes }
+  const share = { format: scoreFormat, stage, points, changes }
   if (!exportable[stage] || points >= exportable[stage].points) {
     exportable[stage] = share
     save('aoriExportableScoresV1', exportable)

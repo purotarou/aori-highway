@@ -90,7 +90,7 @@ function spawn(g) {
     add(-from - to)
   g.spawn = eta - 0.28
 }
-export function step(g, dt, input) {
+export function step(g, dt, input, legacySteering = false) {
   if (g.end) return
   // Only the effect duration uses wall time. The time trial follows the simulation.
   const scale = timeScale(g)
@@ -115,7 +115,11 @@ export function step(g, dt, input) {
   g.s += ds
   const steer = g.weave ? 0 : input.steer
   if (!steer) g.vx = 0
-  else g.vx += (steer * (wet ? 12.5 : 12) - g.vx) * (1 - Math.exp(-dt * (wet ? 6.7 : 12)))
+  else {
+    // Start turning immediately on a tap or a change of direction.
+    if (!legacySteering && steer * g.vx <= 0) g.vx = steer * (wet ? 4.5 : 5.5)
+    g.vx += (steer * (wet ? 12.5 : 12) - g.vx) * (1 - Math.exp(-dt * (wet ? 6.7 : 12)))
+  }
   const prev = sweep(g.weave)
   g.weave = Math.max(0, g.weave - dt)
   if (g.weave < 1e-9) g.weave = 0

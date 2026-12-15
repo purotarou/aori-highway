@@ -153,3 +153,16 @@ test('swerve suppresses held controls through slow motion and restores them when
   assert.ok(g.vx > 0)
   assert.ok(g.speed < control.speed)
 })
+
+test('a short press and reversal produce lateral movement on the first tick', () => {
+  for (const stage of [0, 1, 2]) {
+    const game = race(stage)
+    const previous = race(stage)
+    step(previous, 1 / 120, { steer: 1 }, true)
+    step(game, 1 / 120, { steer: 1 })
+    assert.ok(game.x > 4 * previous.x)
+    const x = game.x
+    step(game, 1 / 120, { steer: -1 })
+    assert.ok(game.x < x)
+  }
+})
