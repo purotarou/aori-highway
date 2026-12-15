@@ -853,6 +853,59 @@
         top: 14vh;
       }
     }
+
+    #rankName {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.5em;
+      margin-top: 0.65em;
+      font-size: 0.95em;
+    }
+    #rankName input {
+      min-width: 0;
+      background: #081632;
+      color: white;
+      border: 1px solid #85b3da;
+      border-radius: 0.35em;
+      padding: 0.46em;
+      font: inherit;
+      font-size: max(16px, 1em);
+      -webkit-user-select: text;
+      user-select: text;
+      touch-action: auto;
+    }
+    #rankName button {
+      margin: 0;
+      background: #ffdf37;
+      color: #0b1934;
+      border-radius: 0.35em;
+      padding: 0.55em 0.72em;
+      white-space: nowrap;
+    }
+    #rankName button:disabled {
+      opacity: 0.55;
+    }
+    #nameStatus {
+      grid-column: 1/-1;
+      color: #b9deff;
+    }
+    #nameStatus:empty {
+      display: none;
+    }
+    .rankFallback {
+      display: block;
+      color: #b5ebff;
+      margin: 0.55em 0;
+    }
+    .leader span:nth-child(2) {
+      overflow-wrap: anywhere;
+    }
+    .rankings article {
+      max-height: 96dvh;
+      overflow-y: auto;
+      touch-action: pan-y;
+    }
   </style>
   <canvas id="sky"></canvas>
   <div id="world"></div>

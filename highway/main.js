@@ -168,7 +168,7 @@ $('#records').onclick = () => {
   mode = 'info'
   dialog('ランキング', '', '戻る', back)
   $('#modal').className = 'rankings'
-  showRanking(stage, names, clock)
+  showRanking(stage, names, clock, location.search.includes('ranking=1'))
 }
 $('#start').onclick = start
 $('#pause').onclick = pause
@@ -204,6 +204,7 @@ function press(k) {
 const key = (e) =>
   ({ KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' })[e.code] || e.code
 window.onkeydown = (e) => {
+  if (e.target.matches?.('input')) return
   const k = key(e)
   if (
     !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'Escape', 'KeyP'].includes(k)
@@ -351,3 +352,5 @@ function loop(t) {
   }
 }
 requestAnimationFrame(loop)
+
+if (new URLSearchParams(location.search).has('ranking')) $('#records').click()

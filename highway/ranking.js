@@ -1,4 +1,5 @@
-const endpoint = 'https://aori-highway-scores.honeytomato1.chatgpt.site/scores'
+const host = 'https://aori-highway-scores.honeytomato1.chatgpt.site'
+const endpoint = location.origin === host ? '/scores' : host + '/scores'
 function read(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback
@@ -18,6 +19,7 @@ const id = read(
 )
 save('aoriDriver', id)
 let myDriver = read('aoriPublicName', null)
+let myName = read('aoriDisplayName', '')
 const aliases = [
   'ハヤブサ',
   'コメット',
@@ -50,11 +52,20 @@ async function online(stage, run) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 10000)
   try {
-    const options = { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }
+    const options = { signal: controller.signal, credentials: 'omit', cache: 'no-store' }
     if (run) Object.assign(options, { method: 'POST', body: JSON.stringify({ ...run, id }) })
     const response = await fetch(endpoint + '?stage=' + stage, options)
     if (!response.ok) throw Error('score unavailable')
     const data = await response.json()
+    if (run?.action === 'rename') {
+      if (!/^[a-f0-9]{20}$/.test(data.driver) || typeof data.name !== 'string')
+        throw Error('invalid name')
+      myName = data.name
+      myDriver = data.driver
+      save('aoriDisplayName', myName)
+      save('aoriPublicName', myDriver)
+      return data
+    }
     if (
       !Array.isArray(data.top) ||
       data.top.some((r) => !Number.isSafeInteger(r.points) || !/^[a-f0-9]{20}$/.test(r.driver))
@@ -120,17 +131,47 @@ export function showResult(game, run, name, clock) {
   }
   submit()
 }
-export function showRanking(initial, names, clock) {
+export function showRanking(initial, names, clock, showOnline = false) {
   const desc = document.querySelector('#desc')
   let stage = initial,
-    world = false
+    world = showOnline
   desc.innerHTML = `<div class="stages">${names.map((n, i) => '<button data-stage="' + i + '">' + n + '</button>').join('')}</div>
  <div class="tabs"><button>自分</button><button>オンライン</button></div>
- <div id="board"></div><div id="foot"></div>`
+ <div id="board"></div><div id="foot"></div>
+ <form id="rankName" hidden>
+  <label for="driverName">ランキング名</label>
+  <input id="driverName" maxlength="32" autocomplete="off" required placeholder="16文字まで">
+  <button type="submit">保存</button>
+  <div id="nameStatus" role="status"></div>
+ </form>`
   const stages = desc.querySelectorAll('.stages button'),
     tabs = desc.querySelectorAll('.tabs button')
   const board = desc.querySelector('#board'),
     foot = desc.querySelector('#foot')
+  const form = desc.querySelector('#rankName'),
+    input = form.querySelector('input')
+  const status = form.querySelector('#nameStatus'),
+    submit = form.querySelector('button')
+  input.value = myName
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    const name = input.value.trim()
+    if (!name || [...name].length > 16) {
+      status.textContent = '名前は1〜16文字で入力してください'
+      return
+    }
+    submit.disabled = true
+    status.textContent = '保存中…'
+    try {
+      await online(stage, { action: 'rename', name })
+      status.textContent = '保存しました'
+      await update()
+    } catch {
+      status.textContent = '保存できませんでした。時間をおいて再度お試しください'
+    } finally {
+      submit.disabled = false
+    }
+  }
   let generation = 0
   function paint(rows) {
     board.replaceChildren()
@@ -145,7 +186,7 @@ export function showRanking(initial, names, clock) {
       const isMine = world && entry.driver === myDriver
       if (isMine) row.classList.add('mine')
       const driver = world
-        ? alias(entry.driver) + (isMine ? ' • YOU' : '')
+        ? (entry.name || alias(entry.driver)) + (isMine ? ' • YOU' : '')
         : entry.date
           ? new Date(entry.date).toLocaleString('ja-JP', {
               month: 'numeric',
@@ -166,13 +207,16 @@ export function showRanking(initial, names, clock) {
     const current = ++generation
     stages.forEach((btn, i) => btn.setAttribute('aria-pressed', i === stage))
     tabs.forEach((btn, i) => btn.setAttribute('aria-pressed', !!i === world))
+    form.hidden = !world
     if (!world) {
       paint(localRuns(stage))
       foot.textContent = '最速クリア　' + (stats[stage].time ? clock(stats[stage].time) : '--:--.---')
       return
     }
     board.textContent = '集計中…'
-    foot.textContent = myDriver ? 'あなたの名前　' + alias(myDriver) : '各プレイヤーの最高得点'
+    foot.textContent = myDriver
+      ? 'あなたの名前　' + (myName || alias(myDriver))
+      : '各プレイヤーの最高得点'
     try {
       const data = await online(stage)
       if (current === generation) paint(data.top)
@@ -183,6 +227,13 @@ export function showRanking(initial, names, clock) {
       retry.textContent = '再接続'
       retry.onclick = update
       board.appendChild(retry)
+      if (location.origin !== host) {
+        const link = document.createElement('a')
+        link.className = 'rankFallback'
+        link.href = host + '/play?ranking=1'
+        link.textContent = 'ランキング用のページで遊ぶ'
+        board.appendChild(link)
+      }
     }
   }
   stages.forEach(

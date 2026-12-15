@@ -50,9 +50,16 @@ export function bindControls(active, honk) {
   }
   // iOS may present a text callout when a second finger is held down.
   for (const type of ['selectstart', 'contextmenu', 'dragstart']) {
-    document.addEventListener(type, (event) => event.preventDefault(), true)
+    document.addEventListener(
+      type,
+      (event) => {
+        if (!event.target.closest?.('input')) event.preventDefault()
+      },
+      true
+    )
   }
   document.addEventListener('selectionchange', () => {
+    if (document.activeElement?.matches('input')) return
     const selection = window.getSelection()
     if (selection && !selection.isCollapsed) selection.removeAllRanges()
   })
