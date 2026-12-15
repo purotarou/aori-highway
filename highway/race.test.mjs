@@ -73,12 +73,14 @@ test('slow motion requires clearing an obstacle, respects race clock and expires
     ['normal', 2.29, true],
     ['normal', 2.35, true],
     ['normal', 2.51, true],
-    ['normal', 2.57, false],
+    ['normal', 2.67, true],
+    ['normal', 2.69, false],
     ['normal', 4, false],
     ['work', 2.53, true],
     ['work', 2.63, true],
     ['work', 2.82, true],
-    ['work', 2.84, false],
+    ['work', 2.94, true],
+    ['work', 2.96, false],
   ]) {
     const g = race(0)
     g.cars = [{ x, d: kind === 'work' ? -2.6 : -3.9, speed: 0, kind }]
@@ -120,9 +122,11 @@ test('release lets the car coast briefly, then holds its lane through every curv
     g.cars = []
     for (let i = 0; i < 30; i++) step(g, 1 / 120, { steer: 1 })
     const start = g.x
+    const previous = structuredClone(g)
     for (let i = 0; i < 60; i++) step(g, 1 / 120, idle)
     const x = g.x
-    assert.ok(x - start > 0.45 && x - start < 1.1)
+    for (let i = 0; i < 60; i++) step(previous, 1 / 120, idle, 4)
+    assert.ok(x - start > (previous.x - start) * 1.1 && x - start < 1.25)
     for (let i = 0; i < 1200; i++) step(g, 1 / 120, { steer: 0, gas: true })
     assert.equal(g.x, x)
     assert.equal(g.vx, 0)

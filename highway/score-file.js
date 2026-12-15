@@ -2,8 +2,14 @@ import { race, step, honk } from './race.js'
 
 export const legacyFormat = 'aori-highway-score-v1'
 const previousFormat = 'aori-highway-score-v2'
-export const scoreFormat = 'aori-highway-score-v4'
-const supportedFormats = [legacyFormat, previousFormat, 'aori-highway-score-v3', scoreFormat]
+export const scoreFormat = 'aori-highway-score-v5'
+const supportedFormats = [
+  legacyFormat,
+  previousFormat,
+  'aori-highway-score-v3',
+  'aori-highway-score-v4',
+  scoreFormat,
+]
 
 export function scoreFile(entry) {
   return JSON.stringify({ format: scoreFormat, ...entry })

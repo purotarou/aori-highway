@@ -90,7 +90,7 @@ function spawn(g) {
     add(-from - to)
   g.spawn = eta - 0.28
 }
-export function step(g, dt, input, rulesVersion = 4) {
+export function step(g, dt, input, rulesVersion = 5) {
   if (g.end) return
   // Only the effect duration uses wall time. The time trial follows the simulation.
   const scale = timeScale(g)
@@ -117,7 +117,8 @@ export function step(g, dt, input, rulesVersion = 4) {
   if (!steer) {
     if (g.weave || rulesVersion < 4) g.vx = 0
     else {
-      g.vx *= Math.exp(-dt * (wet ? 13 : 19))
+      const drag = rulesVersion === 4 ? (wet ? 13 : 19) : wet ? 11.5 : 16.5
+      g.vx *= Math.exp(-dt * drag)
       if (Math.abs(g.vx) < 0.22) g.vx = 0
     }
   } else {
@@ -139,7 +140,7 @@ export function step(g, dt, input, rulesVersion = 4) {
   if (Math.abs(g.x) > 6.45) g.end = 'コースアウト！'
   if (g.gap > 78) g.end = '見失った！'
   if (!g.spawn) spawn(g)
-  const nearMissMargin = rulesVersion <= 2 ? 0.32 : 0.48
+  const nearMissMargin = rulesVersion <= 2 ? 0.32 : rulesVersion <= 4 ? 0.48 : 0.6
   let dodged = false
   let lane = g.tx
   for (const o of g.cars) {
