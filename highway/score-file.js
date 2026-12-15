@@ -1,7 +1,9 @@
 import { race, step, honk } from './race.js'
 
 export const legacyFormat = 'aori-highway-score-v1'
-export const scoreFormat = 'aori-highway-score-v2'
+const previousFormat = 'aori-highway-score-v2'
+export const scoreFormat = 'aori-highway-score-v3'
+const supportedFormats = [legacyFormat, previousFormat, scoreFormat]
 
 export function scoreFile(entry) {
   return JSON.stringify({ format: scoreFormat, ...entry })
@@ -23,7 +25,7 @@ export function readScoreFile(text) {
   const entry = JSON.parse(text)
   if (
     !entry ||
-    (entry.format !== legacyFormat && entry.format !== scoreFormat) ||
+    !supportedFormats.includes(entry.format) ||
     !validName(entry.name) ||
     typeof entry.player !== 'string' ||
     !/^[0-9a-f]{24}$/.test(entry.player) ||
@@ -57,7 +59,7 @@ export function readScoreFile(text) {
         brake: !!(mask & 2),
         steer: Number(!!(mask & 4)) - Number(!!(mask & 8)),
       },
-      entry.format === legacyFormat
+      supportedFormats.indexOf(entry.format) + 1
     )
   }
   if (!game.end || index !== entry.changes.length || Math.floor(game.points) !== entry.points)

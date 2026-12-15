@@ -72,11 +72,13 @@ test('slow motion requires clearing an obstacle, respects race clock and expires
     ['normal', 1, false],
     ['normal', 2.29, true],
     ['normal', 2.35, true],
-    ['normal', 2.41, false],
+    ['normal', 2.51, true],
+    ['normal', 2.57, false],
     ['normal', 4, false],
     ['work', 2.53, true],
     ['work', 2.63, true],
-    ['work', 2.68, false],
+    ['work', 2.82, true],
+    ['work', 2.84, false],
   ]) {
     const g = race(0)
     g.cars = [{ x, d: kind === 'work' ? -2.6 : -3.9, speed: 0, kind }]
@@ -158,11 +160,21 @@ test('a short press and reversal produce lateral movement on the first tick', ()
   for (const stage of [0, 1, 2]) {
     const game = race(stage)
     const previous = race(stage)
-    step(previous, 1 / 120, { steer: 1 }, true)
+    step(previous, 1 / 120, { steer: 1 }, 1)
     step(game, 1 / 120, { steer: 1 })
     assert.ok(game.x > 4 * previous.x)
     const x = game.x
     step(game, 1 / 120, { steer: -1 })
     assert.ok(game.x < x)
+  }
+})
+
+test('the current controls start slightly faster than the previous version', () => {
+  for (const stage of [0, 1, 2]) {
+    const current = race(stage)
+    const previous = race(stage)
+    step(current, 1 / 120, { steer: 1 })
+    step(previous, 1 / 120, { steer: 1 }, 2)
+    assert.ok(current.x > previous.x * 1.07 && current.x < previous.x * 1.15)
   }
 })

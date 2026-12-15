@@ -90,7 +90,7 @@ function spawn(g) {
     add(-from - to)
   g.spawn = eta - 0.28
 }
-export function step(g, dt, input, legacySteering = false) {
+export function step(g, dt, input, rulesVersion = 3) {
   if (g.end) return
   // Only the effect duration uses wall time. The time trial follows the simulation.
   const scale = timeScale(g)
@@ -117,8 +117,12 @@ export function step(g, dt, input, legacySteering = false) {
   if (!steer) g.vx = 0
   else {
     // Start turning immediately on a tap or a change of direction.
-    if (!legacySteering && steer * g.vx <= 0) g.vx = steer * (wet ? 4.5 : 5.5)
-    g.vx += (steer * (wet ? 12.5 : 12) - g.vx) * (1 - Math.exp(-dt * (wet ? 6.7 : 12)))
+    if (rulesVersion >= 2 && steer * g.vx <= 0) {
+      const launchSpeed = rulesVersion === 2 ? (wet ? 4.5 : 5.5) : wet ? 5 : 6
+      g.vx = steer * launchSpeed
+    }
+    const maxLateralSpeed = rulesVersion <= 2 ? (wet ? 12.5 : 12) : wet ? 13.5 : 13.2
+    g.vx += (steer * maxLateralSpeed - g.vx) * (1 - Math.exp(-dt * (wet ? 6.7 : 12)))
   }
   const prev = sweep(g.weave)
   g.weave = Math.max(0, g.weave - dt)
@@ -128,6 +132,7 @@ export function step(g, dt, input, legacySteering = false) {
   if (Math.abs(g.x) > 6.45) g.end = 'コースアウト！'
   if (g.gap > 78) g.end = '見失った！'
   if (!g.spawn) spawn(g)
+  const nearMissMargin = rulesVersion <= 2 ? 0.32 : 0.48
   let dodged = false
   let lane = g.tx
   for (const o of g.cars) {
@@ -151,7 +156,7 @@ export function step(g, dt, input, legacySteering = false) {
             cones: 'コーンに激突！',
             delivery: '配送車に激突！',
           }[o.kind] || 'クラッシュ！'
-      } else if (dx - impactWidth < 0.32) o.tight = true
+      } else if (dx - impactWidth < nearMissMargin) o.tight = true
     }
     if (o.d <= -radius && !o.passed) {
       o.passed = true
